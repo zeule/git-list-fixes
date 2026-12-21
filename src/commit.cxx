@@ -69,6 +69,7 @@ Commit::~Commit()
 Commit& Commit::operator=(Commit&& other) noexcept
 {
 	std::swap(commit_, other.commit_);
+	std::swap(message_, other.message_);
 	return *this;
 }
 
