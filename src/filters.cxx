@@ -112,9 +112,14 @@ std::vector<git_oid> StdGitMessageExtractor::extract(const Commit& commit) const
 	std::vector<git_oid> result;
 	std::string_view message{commit.message()};
 
-	auto lineStart = message.find(messageStart_);
-	if (lineStart != std::string_view::npos && message.size() >= lineStart + messageStart_.size() + 40) {
-		std::string_view id = message.substr(lineStart + messageStart_.size(), 40);
+	// a message might reference several commits, e.g. a cherry-pick of a cherry-pick, a squashed commit, or a note
+	// appended to the message
+	for (auto pos = message.find(messageStart_); pos != std::string_view::npos; pos = message.find(messageStart_, pos + messageStart_.size())) {
+		const std::string_view::size_type idStart = pos + messageStart_.size();
+		if (message.size() < idStart + 40) {
+			break;
+		}
+		std::string_view id = message.substr(idStart, 40);
 		if (ishex(id)) {
 			git_oid oid{0};
 			LibgitError::check(git_oid_fromstr(&oid, id.data()));
