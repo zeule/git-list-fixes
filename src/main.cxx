@@ -10,23 +10,9 @@
 #include <iostream>
 #include <map>
 
+#include "commit-list.hxx"
 #include "git-fixes.hxx"
 #include "git-list-fixes-config.hxx"
-
-struct CommitSHAValidator: CLI::Validator {
-	CommitSHAValidator()
-		: CLI::Validator("SHA")
-	{
-		func_ = [](std::string& value) {
-			if (!ishex(toLowerCopy(value))) {
-				return std::string("Invalid SHA");
-			}
-			return std::string{};
-		};
-	}
-};
-
-std::vector<git_oid> blacklist;
 
 struct libgit2 {
 	libgit2() { git_libgit2_init(); }
@@ -95,15 +81,7 @@ int main(int argc, char** argv)
 	// app.add_option("--data-base,-d", opts.db, "Select specific data-base (set file with fixes.<db>.file)");
 	app.add_option("-b,--blacklist", opts.bl_file, "Read blacklist from file")->check(CLI::ExistingFile);
 	app.add_flag("--no-blacklist", opts.no_blacklist, "Also show blacklisted commits");
-	app.add_option_function(
-		   "--Blacklist,-B", std::function{[&opts](const std::string& value) {
-			   opts.write_bl = true;
-			   git_oid id;
-			   git_oid_fromstr(&id, value.c_str());
-			   blacklist.push_back(id);
-		   }},
-		   "Add commit to blacklist")
-		->check(CommitSHAValidator());
+	app.add_option("--Blacklist,-B", opts.blacklist, "Add commit to blacklist. Can be used several times")->allow_extra_args(false);
 
 	CLI::Option* optCommitter = app.add_option("--author", opts.author, "Show only fixes by given author email");
 	CLI::Option* optMe = app.add_flag("--me", opts.my, "Show only fixes for my commits");
@@ -131,6 +109,11 @@ int main(int argc, char** argv)
 		if (mergeBack->empty()) {
 			opts.mergeBack = configured.mergeBack;
 		}
+		std::vector<git_oid> blacklist;
+		for (const std::string& id: opts.blacklist) {
+			blacklist.push_back(findCommit(*repo, id));
+		}
+
 		std::vector<Commit> fixupCommits{fixes(opts, *repo, blacklist)};
 
 		auto printGroup = [&opts](const std::vector<Commit>& commits) {
