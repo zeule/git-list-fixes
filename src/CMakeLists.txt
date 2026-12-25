@@ -21,6 +21,8 @@ find_package(CLI11 2.5.0 REQUIRED)
 find_package(Git)
 
 add_executable(git-list-fixes
+	commit-list.hxx
+	commit-list.cxx
 	commit.hxx
 	commit.cxx
 	config.hxx
