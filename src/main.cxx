@@ -110,11 +110,13 @@ int main(int argc, char** argv)
 			opts.mergeBack = configured.mergeBack;
 		}
 		std::vector<git_oid> blacklist;
-		if (!opts.bl_file.empty()) {
-			blacklist = loadCommitList(opts.bl_file, *repo);
-		}
-		for (const std::string& id: opts.blacklist) {
-			blacklist.push_back(findCommit(*repo, id));
+		if (!opts.no_blacklist) {
+			if (!opts.bl_file.empty()) {
+				blacklist = loadCommitList(opts.bl_file, *repo);
+			}
+			for (const std::string& id: opts.blacklist) {
+				blacklist.push_back(findCommit(*repo, id));
+			}
 		}
 
 		std::vector<Commit> fixupCommits{fixes(opts, *repo, blacklist)};

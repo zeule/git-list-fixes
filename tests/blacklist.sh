@@ -25,3 +25,10 @@ test_errors_in_blacklist_file_are_reported() {
 	printf '%s\ndeadbeef\n' "$base" > "$work/list"
 	expect_error "list:2: Commit 'deadbeef' not found" release --blacklist "$work/list"
 }
+
+test_blacklist_can_be_disabled() {
+	fixing "fix 1" "$base"; echo "$id" > "$work/list"
+	fixing "fix 2" "$base"
+	expect_suggested "" release --blacklist "$work/list" -B "$id"
+	expect_suggested "fix 1,fix 2" release --blacklist "$work/list" -B "$id" --no-blacklist
+}
