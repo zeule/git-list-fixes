@@ -140,3 +140,24 @@ test_author_filter_does_not_affect_other_fixes() {
 	expect_suggested "fix" release --author alice@example.com
 	expect_suggested "fix of fix" release --author bob@example.com
 }
+
+test_fixes_for_my_commits_and_my_fixes() {
+	commit "mine"; local mine=$id
+	as alice commit "theirs"; local theirs=$id
+	git branch -f release
+	as alice fixing "their fix for mine" "$mine"
+	fixing "my fix for theirs" "$theirs"; local fix=$id
+	as alice fixing "their fix for my fix" "$fix"
+	as alice fixing "their fix for theirs" "$theirs"
+	expect_suggested "their fix for mine,their fix for my fix" release --me
+	expect_suggested "my fix for theirs" release --my
+	expect_suggested "their fix for mine,their fix for my fix" release --me --author alice@example.com
+	expect_suggested "" release --me --my
+}
+
+test_missing_user_email_is_reported() {
+	fixing "fix" "$base"
+	git config --global --unset user.email
+	expect_error "user.email is not configured" release --me
+	expect_error "user.email is not configured" release --my
+}
