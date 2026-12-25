@@ -10,3 +10,18 @@ test_unknown_blacklisted_commits_are_reported() {
 	expect_error "Commit 'deadbeef' not found" release -B deadbeef
 	expect_error "Invalid commit id 'fix'" release -B fix
 }
+
+test_blacklist_file() {
+	fixing "fix 1" "$base"; local fix1=$id
+	fixing "fix 2" "$base"; local fix2=$id
+	fixing "fix 3" "$base"; local fix3=$id
+	fixing "fix 4" "$base"
+	printf '# comment\n\n%s\n  %s # reason\n' "$fix1" "${fix2:0:12}" > "$work/list"
+	expect_suggested "fix 3,fix 4" release --blacklist "$work/list"
+	expect_suggested "fix 4" release --blacklist "$work/list" -B "$fix3"
+}
+
+test_errors_in_blacklist_file_are_reported() {
+	printf '%s\ndeadbeef\n' "$base" > "$work/list"
+	expect_error "list:2: Commit 'deadbeef' not found" release --blacklist "$work/list"
+}

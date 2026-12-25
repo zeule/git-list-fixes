@@ -68,6 +68,10 @@ ready to run:
 git list-fixes --me --script
 ```
 
+### Excluding commits
+
+Commits that should not be suggested can be given with `-B <commit>`, or listed in a file and passed with `--blacklist <file>`. The file contains a full or abbreviated commit id on each line. Empty lines and everything after `#` are ignored.
+
 ## Configuration
 
 The configuration is read from the `git` configuration system, you can use `git config` to store global and per-repository settings.
