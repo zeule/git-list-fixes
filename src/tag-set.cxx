@@ -67,9 +67,11 @@ std::map<std::string, std::vector<std::string>> load_tag_set(const std::filesyst
 		if (line.size() > 2 && line.starts_with('[') && line.ends_with(']')) {
 			appendCurrentTag();
 			tag = line.substr(1, line.size() - 2);
+			continue;
 		}
 		if (line.starts_with(keys::include)) {
 			includeList = split(line.substr(keys::include.size()), ';');
+			continue;
 		}
 		if (line.starts_with(keys::exclude)) {
 			continue;

@@ -1,0 +1,14 @@
+tag_options=(release --tag-matchers '(\S+):\s(\S+)' --tag-set-file "$work/tag-set")
+
+# write_tag_set <line>...
+write_tag_set() {
+	printf '%s\n' "$@" > "$work/tag-set"
+}
+
+test_included_tags_are_listed() {
+	write_tag_set '# comment' '[MyTag]' 'Include=a;b' 'Exclude=c' '' '[Second]' 'Include=x'
+	commit "first" "MyTag: a"
+	commit "not included" "MyTag: c"
+	commit "second" "Second: x"
+	expect_suggested "first,second" "${tag_options[@]}"
+}
