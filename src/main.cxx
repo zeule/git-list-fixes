@@ -77,7 +77,8 @@ int main(int argc, char** argv)
 		->capture_default_str();
 	app.add_option(
 		   "--tag-matchers", opts.tagMatchers,
-		   "Regular expressions to find tags in commits. The first capture group must capture the tag")
+		   "Regular expressions to find tags in commits. The first capture group must capture the tag, "
+		   "the second one its value")
 		->capture_default_str();
 	app.add_option("--tag-set-file", opts.tagSet, "Path to a file that defines tag set to use");
 	// app.add_option("--file,-f", opts.fixes_file, "Read commit-list from file")->check(CLI::ExistingFile);
