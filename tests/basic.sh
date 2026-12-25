@@ -125,3 +125,10 @@ test_matcher_may_match_empty_text() {
 	fixing "fix" "$base"
 	expect_suggested "fix" release --fixes-matchers '(Fixes:\s)?([a-f0-9]{12})?' '(zzz)?|Fixes:\s([a-f0-9]+)' 'Fixes:\s([a-f0-9]*)'
 }
+
+test_reverse_order() {
+	fixing "fix 1" "$base"
+	fixing "fix 2" "$base"
+	expect_equal $'fix 1\nfix 2' "$(log_output release --format %s)"
+	expect_equal $'fix 2\nfix 1' "$(log_output release --format %s --reverse)"
+}

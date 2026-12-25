@@ -19,7 +19,7 @@ struct Options {
 	bool me{false};
 	bool my{false};
 	bool group{true};
-	bool reverse{true};
+	bool reverse{false};
 	bool no_blacklist{false};
 	bool output_script{false};
 	bool mergeBack{true}; ///< the target might have been merged back into the source
