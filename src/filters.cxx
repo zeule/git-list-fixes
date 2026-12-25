@@ -9,7 +9,6 @@
 #include <git2/revparse.h>
 
 #include <algorithm>
-#include <cassert>
 #include <format>
 #include <ranges>
 #include <regex>
@@ -85,17 +84,19 @@ std::vector<git_oid> FixesFilter::extract(const Commit& commit) const
 
 	std::string_view message{commit.message()};
 
+	const std::cregex_iterator end;
 	for (const std::regex& matcher: matchers_) {
-		const char* msg = message.data();
-		for (std::cmatch match; std::regex_search(msg, match, matcher);) {
-			assert(match.length(1) > 0);
+		for (std::cregex_iterator iter{message.data(), message.data() + message.size(), matcher}; iter != end; ++iter) {
+			const std::cmatch& match = *iter;
+			if (match.length(1) == 0) {
+				continue;
+			}
 			git_object* obj;
 			int error = git_revparse_single(&obj, &repo_, match[1].str().c_str());
 			if (!error) {
 				result.push_back(*git_object_id(obj));
 				git_object_free(obj);
 			}
-			msg = match.suffix().first;
 		}
 	}
 	return result;
