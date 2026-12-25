@@ -85,10 +85,10 @@ int main(int argc, char** argv)
 	app.add_option("--Blacklist,-B", opts.blacklist, "Add commit to blacklist. Can be used several times")->allow_extra_args(false);
 
 	CLI::Option* optCommitter = app.add_option("--author", opts.author, "Show only fixes by given author email");
-	CLI::Option* optMe = app.add_flag("--me", opts.my, "Show only fixes for my commits");
-	app.add_flag("--my", opts.my, "Show only the fixes I committed");
+	app.add_flag("--me", opts.me, "Show only fixes for commits I authored");
+	CLI::Option* optMy = app.add_flag("--my", opts.my, "Show only fixes I authored");
 
-	optCommitter->excludes(optMe);
+	optCommitter->excludes(optMy);
 
 	output_script->excludes(output_grouping);
 	// commits have to be picked starting from the oldest one

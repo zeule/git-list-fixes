@@ -90,4 +90,9 @@ private:
 	std::vector<std::unique_ptr<CommitFilter>> filters_;
 };
 
+/**
+ * @brief Email of the current user. Throws if it is not configured
+ */
+std::string userEmail(git_repository& repo);
+
 CompoundFilter filterForSources(const Options& opts, git_repository& repo);

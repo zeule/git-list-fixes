@@ -296,15 +296,20 @@ std::unique_ptr<ReferenceExtractingFilter> fixesFilter(const Options& opts, git_
 	return std::make_unique<FixesFilter>(opts.fixes_matchers, repo);
 }
 
+std::string userEmail(git_repository& repo)
+{
+	const std::optional<std::string> email{Config{repo}.readString("user.email")};
+	if (!email || email->empty()) {
+		throw std::runtime_error("user.email is not configured");
+	}
+	return *email;
+}
+
 CompoundFilter filterForSources(const Options& opts, git_repository& repo)
 {
 	std::string author = opts.author;
 	if (opts.my) {
-		Config cfg{repo};
-		std::optional<std::string> myEmail = cfg.readString("user.email");
-		if (myEmail) {
-			author = *myEmail;
-		}
+		author = userEmail(repo);
 	}
 	CompoundFilter result;
 	if (!author.empty()) {

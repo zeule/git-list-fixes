@@ -5,6 +5,7 @@
 #include "filters.hxx"
 #include "utility.hxx"
 
+#include <git2/commit.h>
 #include <git2/merge.h>
 #include <git2/object.h>
 #include <git2/repository.h>
@@ -371,6 +372,20 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 		return targetHistory.contains(id);
 	};
 
+	const std::string myEmail{opts.me ? userEmail(repo) : std::string{}};
+	auto isMyCommit = [&](const git_oid& id) {
+		git_commit* commit;
+		// a revert might refer to a commit that is not in the repository
+		const int error = git_commit_lookup(&commit, &repo, &id);
+		if (error == GIT_ENOTFOUND) {
+			return false;
+		}
+		LibgitError::check(error);
+		const bool result = myEmail == git_commit_author(commit)->email;
+		git_commit_free(commit);
+		return result;
+	};
+
 	CompoundFilter outputFilter{filterForSources(opts, repo)};
 
 	for (const git_oid& id: std::ranges::reverse_view{commits.first}) {
@@ -387,6 +402,9 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 		}
 		suggested.insert(id);
 
+		if (opts.me && std::ranges::none_of(references, [&](const Reference& ref) { return isMyCommit(ref.id) && existsInTarget(ref.id); })) {
+			continue;
+		}
 		if (outputFilter(c)) {
 			commitsToCherryPick.push_back(std::move(c));
 		}
