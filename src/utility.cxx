@@ -84,10 +84,10 @@ std::string& trimWhitespace(std::string& s)
 
 std::string_view trimWhitespace(std::string_view s)
 {
-	if (s.empty()) {
-		return s;
-	}
 	const std::string_view::size_type first = s.find_first_not_of(ws);
+	if (first == std::string_view::npos) {
+		return {};
+	}
 	const std::string_view::size_type last = s.find_last_not_of(ws);
 	return s.substr(first, last - first + 1);
 }
