@@ -70,7 +70,7 @@ git list-fixes --me --script
 
 ### Excluding commits
 
-Commits that should not be suggested can be given with `-B <commit>`, or listed in a file and passed with `--blacklist <file>`. The file contains a full or abbreviated commit id on each line. Empty lines and everything after `#` are ignored.
+Commits that should not be suggested can be given with `-B <commit>`, or listed in a file and passed with `--blacklist <file>`. The file contains a full or abbreviated commit id on each line. Empty lines and everything after `#` are ignored. `--no-blacklist` disables both.
 
 ## Configuration
 
