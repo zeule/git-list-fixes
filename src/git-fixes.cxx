@@ -6,6 +6,7 @@
 #include "utility.hxx"
 
 #include <git2/merge.h>
+#include <git2/object.h>
 #include <git2/repository.h>
 #include <git2/revparse.h>
 #include <git2/revwalk.h>
@@ -36,17 +37,23 @@ struct git_object_deleter {
 	}
 };
 
-git_object* gitRevparseSingle(git_repository& repo, const char* spec)
+/**
+ * @brief Finds the commit for a revision, which might also be an annotated tag
+ */
+git_object* gitRevparseCommit(git_repository& repo, const char* spec)
 {
+	git_object* object;
+	LibgitError::check(git_revparse_single(&object, &repo, spec));
+	std::unique_ptr<git_object, git_object_deleter> guard{object};
 	git_object* result;
-	LibgitError::check(git_revparse_single(&result, &repo, spec));
+	LibgitError::check(git_object_peel(&result, object, GIT_OBJECT_COMMIT));
 	return result;
 }
 
 static branch_merge_info_oid load_commits(git_repository& repo, const std::string& first, const std::string& second)
 {
-	std::unique_ptr<git_object, git_object_deleter> firstObject{gitRevparseSingle(repo, first.c_str())};
-	std::unique_ptr<git_object, git_object_deleter> secondObject{gitRevparseSingle(repo, second.c_str())};
+	std::unique_ptr<git_object, git_object_deleter> firstObject{gitRevparseCommit(repo, first.c_str())};
+	std::unique_ptr<git_object, git_object_deleter> secondObject{gitRevparseCommit(repo, second.c_str())};
 
 	branch_merge_info_oid result;
 	result.second_tip = *git_object_id(secondObject.get());

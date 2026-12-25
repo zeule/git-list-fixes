@@ -40,3 +40,11 @@ test_format_is_not_interpreted_by_shell() {
 	fixing "fix" "$base"
 	expect_equal "fix; echo 'x' \$HOME" "$(log_output release --format "%s; echo 'x' \$HOME")"
 }
+
+test_annotated_tags() {
+	fixing "fix" "$base"
+	git tag -a -m "source" source-tag
+	commit "later"
+	git tag -a -m "target" target-tag release
+	expect_suggested "fix" target-tag --source source-tag
+}
