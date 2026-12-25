@@ -3,7 +3,6 @@
 #include "commit.hxx"
 #include "config.hxx"
 #include "filters.hxx"
-#include "tag-set.hxx"
 #include "utility.hxx"
 
 #include <git2/merge.h>
@@ -16,6 +15,9 @@
 #include <iostream>
 #include <memory>
 #include <ranges>
+#include <set>
+
+#include "tag-set.hxx"
 
 template <typename T>
 struct branch_merge_info: std::pair<std::vector<T>, std::vector<T>> {
@@ -125,6 +127,37 @@ std::vector<git_oid> removeReferencedCommits(
 	return result;
 }
 
+namespace {
+	/**
+	 * @brief Finds reverts in the source branch that cancel out with the commits they revert
+	 *
+	 * @param commits Commits of the source branch, newest first
+	 * @param skipped Commits that are not going to be picked, and thus can't cancel out
+	 */
+	std::set<git_oid> findCancelledCommits(
+		git_repository& repo, const std::vector<git_oid>& commits, const std::set<git_oid>& skipped, const ReferenceExtractingFilter& revertFilter)
+	{
+		std::set<git_oid> pending{commits.begin(), commits.end()};
+		for (const git_oid& id: skipped) {
+			pending.erase(id);
+		}
+
+		std::set<git_oid> cancelled;
+		for (const git_oid& id: commits) {
+			// a revert that was itself reverted has no effect
+			if (!pending.contains(id) || cancelled.contains(id)) {
+				continue;
+			}
+			const std::vector<git_oid> reverts{revertFilter.extract(Commit{repo, id})};
+			if (!reverts.empty() && std::ranges::all_of(reverts, [&pending](const git_oid& revertee) { return pending.contains(revertee); })) {
+				cancelled.insert(id);
+				cancelled.insert_range(reverts);
+			}
+		}
+		return cancelled;
+	}
+} // namespace
+
 void loadOptions(Options& options, git_repository& repo)
 {
 	Config config{repo};
@@ -160,10 +193,15 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 		opts.tagSet.empty() ? std::map<std::string, std::vector<std::string>>{} : load_tag_set(opts.tagSet);
 	TagMatcher tagsMatcher{tagSet.empty() ? std::vector<std::string>{} : opts.tagMatchers, std::move(tagSet)};
 
+	const CherryPickedFilter cherryPickedFilter{repo};
+
 	// some of the fixes might be already cherry-picked
-	std::vector<git_oid>
-		cherryPickedToTarget;
-	collectReferences(cherryPickedToTarget, repo, commits.second, CherryPickedFilter{repo});
+	std::vector<git_oid> cherryPickedToTarget;
+	collectReferences(cherryPickedToTarget, repo, commits.second, cherryPickedFilter);
+
+	std::set<git_oid> skipped{blacklist.begin(), blacklist.end()};
+	skipped.insert_range(cherryPickedToTarget);
+	const std::set<git_oid> cancelled{findCancelledCommits(repo, commits.first, skipped, revertFilter)};
 
 	std::vector<Commit> commitsToCherryPick;
 
@@ -190,15 +228,8 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 
 	CompoundFilter otherFilters{filterForSources(opts, repo)};
 
-	struct Revertion {
-		git_oid id;
-		std::vector<git_oid> reverts;
-	};
-
-	std::vector<Revertion> revertingFixes;
-
 	for (const git_oid& id: std::ranges::reverse_view{commits.first}) {
-		if (std::ranges::contains(blacklist, id) || std::ranges::contains(cherryPickedToTarget, id)) {
+		if (skipped.contains(id) || cancelled.contains(id)) {
 			continue;
 		}
 		Commit c{repo, id};
@@ -207,51 +238,15 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 			commitsToCherryPick.push_back(std::move(c));
 			continue;
 		}
-		std::vector<Reference> references{toReferencesArray(fixesFilter.extract(c), Reference::Kind::Fixes)};
-		std::vector<Reference> reverts;
-		std::ranges::copy(toReferencesArray(revertFilter.extract(c), Reference::Kind::Revert), std::back_inserter(reverts));
-		if (references.empty() && reverts.empty()) {
-			continue;
-		}
-
-		std::ranges::copy(reverts, std::back_inserter(references));
-
 		if (!otherFilters(c)) {
 			continue;
 		}
+		std::vector<Reference> references{toReferencesArray(fixesFilter.extract(c), Reference::Kind::Fixes)};
+		std::ranges::copy(toReferencesArray(revertFilter.extract(c), Reference::Kind::Revert), std::back_inserter(references));
 
 		if (std::ranges::any_of(references, [&](const Reference& ref) { return existsInTarget(ref.id); })) {
-			if (!reverts.empty()) {
-				Revertion revertion;
-				revertion.id = c.id();
-				std::ranges::transform(reverts, std::back_inserter(revertion.reverts), [](const Reference& r) { return r.id; });
-				revertingFixes.push_back(revertion);
-			}
 			commitsToCherryPick.push_back(std::move(c));
 		}
-	}
-
-	std::vector<Revertion> annihilatedRevertions;
-	for (const Revertion& reverter: revertingFixes) {
-		if (std::ranges::all_of(reverter.reverts, [&commitsToCherryPick](const git_oid& revertee) {
-				return std::ranges::contains(commitsToCherryPick, revertee, &Commit::id);
-			})) {
-			annihilatedRevertions.push_back(reverter);
-		}
-	}
-
-	auto removeCommit = [](std::vector<Commit>& from, const git_oid& id) {
-		auto iter = std::ranges::find(from, id, &Commit::id);
-		if (iter != from.end()) {
-			from.erase(iter);
-		}
-	};
-
-	for (const Revertion& reverter: annihilatedRevertions) {
-		for (const git_oid& revertee: reverter.reverts) {
-			removeCommit(commitsToCherryPick, revertee);
-		}
-		removeCommit(commitsToCherryPick, reverter.id);
 	}
 
 	return commitsToCherryPick;
