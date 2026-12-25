@@ -17,6 +17,7 @@ public:
 	Config& operator=(const Config&) = delete;
 
 	std::optional<std::string> readString(const char* key) const;
+	std::optional<bool> readBool(const char* key) const;
 	std::vector<std::string> readMultiString(const char* key) const;
 
 private:

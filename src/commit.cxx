@@ -79,6 +79,15 @@ const git_oid& Commit::id() const
 	return *git_commit_id(commit_);
 }
 
+std::vector<git_oid> Commit::parents() const
+{
+	std::vector<git_oid> result;
+	for (unsigned i = 0; i < git_commit_parentcount(commit_); ++i) {
+		result.push_back(*git_commit_parent_id(commit_, i));
+	}
+	return result;
+}
+
 std::string Commit::logFormat(std::string_view format) const
 {
 #ifdef Git_FOUND

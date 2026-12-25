@@ -52,3 +52,71 @@ test_fix_for_original_of_commit_picked_before_branching_is_listed() {
 	fixing "fix" "$topic"
 	expect_suggested "fix" release
 }
+
+test_picked_fix_is_skipped_after_merging_target_back() {
+	fixing "fix" "$base"; local fix=$id
+	git checkout -q release
+	picking "$fix"
+	git checkout -q master
+	merging release
+	git checkout -q release
+	commit "release only"
+	expect_suggested ""
+}
+
+test_new_fix_is_listed_after_merging_target_back() {
+	fixing "fix" "$base"; local fix=$id
+	git checkout -q release
+	picking "$fix"; local copy=$id
+	git checkout -q master
+	merging release
+	fixing "new fix" "$base"
+	fixing "fix of the copy" "$copy"
+	expect_suggested "new fix,fix of the copy" release
+}
+
+test_picked_and_reverted_fix_is_skipped_after_merging_target_back() {
+	fixing "fix" "$base"; local fix=$id
+	git checkout -q release
+	picking "$fix"
+	reverting "$id"
+	git checkout -q master
+	merging release
+	expect_suggested "" release
+}
+
+test_picked_fix_from_late_merged_branch_is_skipped() {
+	git checkout -q -b topic
+	fixing "fix" "$base"; local fix=$id
+	git checkout -q release
+	picking "$fix"
+	git checkout -q master
+	merging release
+	commit "after merge"
+	merging topic
+	expect_suggested "" release
+}
+
+test_searching_shared_history_can_be_disabled() {
+	fixing "fix" "$base"; local fix=$id
+	git checkout -q release
+	picking "$fix"
+	git checkout -q master
+	merging release
+	expect_suggested "" release
+	expect_suggested "fix" release --no-merge-back
+	git config list-fixes.mergeBack false
+	expect_suggested "fix" release
+	expect_suggested "" release --merge-back
+}
+
+test_picked_fix_is_skipped_without_searching_shared_history() {
+	git checkout -q -b topic
+	fixing "fix 1" "$base"; local fix=$id
+	git checkout -q master
+	fixing "fix 2" "$base"
+	merging topic
+	git checkout -q release
+	picking "$fix"
+	expect_suggested "fix 2" --no-merge-back
+}

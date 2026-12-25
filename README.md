@@ -81,5 +81,15 @@ The main setting is the list of regular expressions used to extract fixup refere
     tagMatcher = (MyTag):\\s(\\S+)
 ```
 
+### Merging the target back
+
+After the target branch was merged back into the source, fixes picked before the merge are part of the history shared by both branches. To recognise them, `git list-fixes` also searches the shared history, back to the point where the oldest commit missing in the target branched off. This takes additional time in big repositories. If you never merge the target back, turn it off:
+
+```sh
+git config list-fixes.mergeBack false
+```
+
+The options `--merge-back` and `--no-merge-back` override the configuration.
+
 
 [git-notes]: https://git-scm.com/docs/git-notes

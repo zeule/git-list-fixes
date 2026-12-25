@@ -48,6 +48,17 @@ std::optional<std::string> Config::readString(const char* key) const
 	return res;
 }
 
+std::optional<bool> Config::readBool(const char* key) const
+{
+	int value;
+	const int error = git_config_get_bool(&value, config_, key);
+	if (error == GIT_ENOTFOUND) {
+		return std::nullopt;
+	}
+	LibgitError::check(error);
+	return value != 0;
+}
+
 namespace {
 	int readMultiStringCallback(const git_config_entry* entry, void* payload)
 	{
