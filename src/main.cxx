@@ -74,8 +74,8 @@ int main(int argc, char** argv)
 
 	app.add_option(
 		   "--ignore-file", opts.ignore_file,
-		   "Specify a file with commits to be added to the commit-list, but not checked for pending fixes. Use this "
-		   "to ignore fixes already in the tree")
+		   "Read fixes that are already in the target from file. They are not suggested, but fixes for them are. "
+		   "The format is the same as for --blacklist")
 		->check(CLI::ExistingFile);
 
 	// app.add_option("--data-base,-d", opts.db, "Select specific data-base (set file with fixes.<db>.file)");
@@ -119,7 +119,12 @@ int main(int argc, char** argv)
 			}
 		}
 
-		std::vector<Commit> fixupCommits{fixes(opts, *repo, blacklist)};
+		std::vector<git_oid> ignored;
+		if (!opts.ignore_file.empty()) {
+			ignored = loadCommitList(opts.ignore_file, *repo);
+		}
+
+		std::vector<Commit> fixupCommits{fixes(opts, *repo, blacklist, ignored)};
 
 		auto printGroup = [&opts](const std::vector<Commit>& commits) {
 			for (const Commit& c: commits) {

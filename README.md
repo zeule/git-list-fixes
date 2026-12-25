@@ -72,6 +72,8 @@ git list-fixes --me --script
 
 Commits that should not be suggested can be given with `-B <commit>`, or listed in a file and passed with `--blacklist <file>`. The file contains a full or abbreviated commit id on each line. Empty lines and everything after `#` are ignored. `--no-blacklist` disables both.
 
+Use `--ignore-file <file>` for fixes that are already in the target, but have no `(cherry picked from commit ...)` line. They are not suggested either, but, unlike for blacklisted commits, later fixes for them are.
+
 ## Configuration
 
 The configuration is read from the `git` configuration system, you can use `git config` to store global and per-repository settings.

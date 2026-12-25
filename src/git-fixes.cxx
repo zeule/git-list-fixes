@@ -320,7 +320,7 @@ void loadOptions(Options& options, git_repository& repo)
 	options.mergeBack = config.readBool("list-fixes.mergeBack").value_or(options.mergeBack);
 }
 
-std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::vector<git_oid>& blacklist)
+std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::vector<git_oid>& blacklist, const std::vector<git_oid>& ignored)
 {
 	branch_merge_info_oid commits{load_commits(repo, opts.source, opts.revision, opts.mergeBack)};
 
@@ -345,12 +345,13 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 
 	std::set<git_oid> skipped{blacklist.begin(), blacklist.end()};
 	skipped.insert_range(cherryPickedToTarget);
+	skipped.insert_range(ignored);
 	const std::set<git_oid> cancelled{findCancelledCommits(repo, commits.first, skipped, revertFilter)};
 
 	std::vector<Commit> commitsToCherryPick;
 
 	auto existsInTarget = [&](const git_oid& id) {
-		if (target.picked.contains(id)) {
+		if (target.picked.contains(id) || std::ranges::contains(ignored, id)) {
 			return true;
 		}
 

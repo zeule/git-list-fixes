@@ -32,3 +32,12 @@ test_blacklist_can_be_disabled() {
 	expect_suggested "" release --blacklist "$work/list" -B "$id"
 	expect_suggested "fix 1,fix 2" release --blacklist "$work/list" -B "$id" --no-blacklist
 }
+
+test_fixes_for_ignored_but_not_for_blacklisted_commits_are_listed() {
+	fixing "fix" "$base"; local fix=$id
+	fixing "fix of fix" "$fix"
+	echo "$fix" > "$work/list"
+	expect_suggested "fix,fix of fix" release
+	expect_suggested "" release --blacklist "$work/list"
+	expect_suggested "fix of fix" release --ignore-file "$work/list"
+}
