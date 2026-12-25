@@ -120,3 +120,8 @@ test_picked_fix_is_skipped_without_searching_shared_history() {
 	picking "$fix"
 	expect_suggested "fix 2" --no-merge-back
 }
+
+test_matcher_may_match_empty_text() {
+	fixing "fix" "$base"
+	expect_suggested "fix" release --fixes-matchers '(Fixes:\s)?([a-f0-9]{12})?' '(zzz)?|Fixes:\s([a-f0-9]+)' 'Fixes:\s([a-f0-9]*)'
+}
