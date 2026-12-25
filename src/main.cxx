@@ -69,7 +69,6 @@ int main(int argc, char** argv)
 		"Also search for picked fixes in the history shared by both branches. Disable to save time if the target is "
 		"never merged back into the source");
 	app.add_flag("--reverse", opts.reverse, "Sort fixes in reverse order");
-	app.add_flag("--stable,!--no-stable", opts.stable, "Show only commits with a stable-tag")->capture_default_str();
 	CLI::Option* fixesMatchers =
 		app.add_option("--fixes-matchers", opts.fixes_matchers, "Regular expressions to extract fixup commits. The first capture group must capture commit-id")
 			->capture_default_str();
@@ -80,7 +79,6 @@ int main(int argc, char** argv)
 	                               ->capture_default_str();
 	app.add_option("--tag-set-file", opts.tagSet, "Path to a file that defines tag set to use");
 	// app.add_option("--file,-f", opts.fixes_file, "Read commit-list from file")->check(CLI::ExistingFile);
-	CLI::Option* output_stats = output_options->add_flag("--stats,-s", opts.stats, "Print some statistics at the end");
 	CLI::Option* output_grouping = output_options->add_flag("--grouping,!--no-grouping", opts.group, "Group fixes by committer")->capture_default_str();
 #ifdef Git_FOUND
 	CLI::Option* output_format = output_options->add_option("--format", opts.log_format, "`git log` format")->capture_default_str();
@@ -95,10 +93,6 @@ int main(int argc, char** argv)
 		->check(CLI::ExistingFile);
 
 	// app.add_option("--data-base,-d", opts.db, "Select specific data-base (set file with fixes.<db>.file)");
-	app.add_option(
-		"--domains", opts.domains,
-		"If the author of the fix has an email address with one of the domains specified here, it gets the fix "
-		"assigned directly.");
 	app.add_option("-b,--blacklist", opts.bl_file, "Read blacklist from file")->check(CLI::ExistingFile);
 	app.add_flag("--no-blacklist", opts.no_blacklist, "Also show blacklisted commits");
 	app.add_option_function(
@@ -110,30 +104,14 @@ int main(int argc, char** argv)
 		   }},
 		   "Add commit to blacklist")
 		->check(CommitSHAValidator());
-	app.add_option("--path-blacklist", opts.bl_path_file, "Filename containing the path-blacklist");
-	app.add_flag("--match-all,-m", opts.match_all, "Match against everything that looks like a git commit-id");
 
-	CLI::Option* optCommitter = app.add_option_function(
-		"--author", std::function{[&opts](const std::string& value) {
-			opts.author = value;
-			opts.all = false;
-			opts.all_cmdline = true;
-		}},
-		"Show only fixes by given author email");
+	CLI::Option* optCommitter = app.add_option("--author", opts.author, "Show only fixes by given author email");
 	CLI::Option* optMe = app.add_flag("--me", opts.my, "Show only fixes for my commits");
-	CLI::Option* optAll = app.add_flag_function(
-		"--all,-a", std::function{[&opts](std::int64_t) {
-			opts.all = true;
-			opts.all_cmdline = true;
-		}},
-		"Show all potential fixes");
 	app.add_flag("--my", opts.my, "Show only the fixes I committed");
 
-	optCommitter->excludes(optMe)->excludes(optAll);
-	optMe->excludes(optCommitter)->excludes(optAll);
-	optAll->excludes(optCommitter)->excludes(optMe);
+	optCommitter->excludes(optMe);
 
-	output_script->excludes(output_grouping, output_stats);
+	output_script->excludes(output_grouping);
 #ifdef Git_FOUND
 	output_script->excludes(output_format);
 #endif
