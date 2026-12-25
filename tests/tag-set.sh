@@ -12,3 +12,10 @@ test_included_tags_are_listed() {
 	commit "second" "Second: x"
 	expect_suggested "first,second" "${tag_options[@]}"
 }
+
+test_unknown_tags_are_skipped() {
+	write_tag_set '[MyTag]' 'Include=a'
+	commit "unknown" "Unknown: a"
+	commit "unknown and known" $'Unknown: a\nMyTag: a'
+	expect_suggested "unknown and known" "${tag_options[@]}"
+}
