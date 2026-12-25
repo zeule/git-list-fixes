@@ -22,6 +22,13 @@ test_command_line_overrides_configuration() {
 	expect_suggested "other" --fixes-matchers 'Fixes:\s([a-f0-9]+)'
 }
 
+test_subdirectory() {
+	configure_custom_matcher
+	mkdir subdir
+	cd subdir
+	expect_suggested "custom"
+}
+
 test_repo_option_within_another_repository() {
 	new_repo "it's another repo"
 	configure_custom_matcher
