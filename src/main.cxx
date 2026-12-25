@@ -46,8 +46,8 @@ int main(int argc, char** argv)
 	CLI::App app;
 	CLI::Option_group* output_options = app.add_option_group("output", "Output controls");
 
-	app.add_option("revspec", opts.revision);
-	app.add_option("path", opts.path);
+	app.add_option("revspec", opts.revision, "Target revspec")->capture_default_str();
+	app.add_option("path", opts.path, "Show only fixes that change these files or directories");
 
 	app.add_option("--repo,-r", opts.repo_path, "Path to git repo")->capture_default_str()->check(CLI::ExistingPath);
 	app.add_option("--source", opts.source, "Source revspec")->capture_default_str();

@@ -5,10 +5,13 @@
 
 #include <git2/commit.h>
 #include <git2/config.h>
+#include <git2/diff.h>
 #include <git2/repository.h>
 #include <git2/revparse.h>
+#include <git2/tree.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <format>
 #include <ranges>
 #include <regex>
@@ -181,6 +184,110 @@ bool CompoundFilter::operator()(const Commit& commit) const
 	return std::ranges::all_of(filters_, [&commit](const auto& filter) { return (*filter)(commit); });
 }
 
+namespace {
+	/**
+	 * @brief Converts paths to be relative to the repository root
+	 *
+	 * Like for git commands, relative paths start from the current directory if it is inside of the repository.
+	 */
+	std::vector<std::string> toRepositoryPaths(git_repository& repo, const std::vector<std::string>& paths)
+	{
+		namespace fs = std::filesystem;
+		auto isInside = [](const fs::path& relative) {
+			return !relative.empty() && *relative.begin() != "..";
+		};
+
+		const char* workDir = git_repository_workdir(&repo); // null for bare repositories
+		const fs::path root{workDir ? fs::canonical(workDir) : fs::path{}};
+		fs::path current{workDir ? fs::current_path().lexically_relative(root) : fs::path{}};
+		if (!isInside(current)) {
+			current.clear();
+		}
+
+		std::vector<std::string> result;
+		for (const std::string& path: paths) {
+			const fs::path p{path};
+			const fs::path relative{p.is_absolute() ? fs::weakly_canonical(p).lexically_relative(root) : (current / p).lexically_normal()};
+			if (!isInside(relative)) {
+				throw std::runtime_error(std::format("Path '{}' is outside of the repository", path));
+			}
+			std::string repositoryPath{relative.generic_string()};
+			if (repositoryPath.ends_with('/')) {
+				repositoryPath.pop_back();
+			}
+			result.push_back(std::move(repositoryPath));
+		}
+		return result;
+	}
+
+	template <auto free>
+	struct Deleter {
+		void operator()(auto* object) { free(object); }
+	};
+
+	using TreePtr = std::unique_ptr<git_tree, Deleter<&git_tree_free>>;
+
+	TreePtr treeOf(const git_commit& commit)
+	{
+		git_tree* tree;
+		LibgitError::check(git_commit_tree(&tree, &commit));
+		return TreePtr{tree};
+	}
+
+	/**
+	 * @brief Matches commits that change at least one of the given files or directories
+	 */
+	class PathFilter: public CommitFilter {
+	public:
+		PathFilter(git_repository& repo, std::vector<std::string> paths)
+			: repo_{repo}
+			, paths_{std::move(paths)}
+		{
+		}
+
+		bool operator()(const Commit& commit) const override
+		{
+			const git_commit& gitCommit = commit;
+			const TreePtr tree{treeOf(gitCommit)};
+			const unsigned parentCount = git_commit_parentcount(&gitCommit);
+			if (parentCount == 0) {
+				return differ(nullptr, tree.get());
+			}
+			// like in `git log`, a merge has to differ from all its parents
+			for (unsigned i = 0; i < parentCount; ++i) {
+				git_commit* parent;
+				LibgitError::check(git_commit_parent(&parent, &gitCommit, i));
+				const std::unique_ptr<git_commit, Deleter<&git_commit_free>> parentGuard{parent};
+				if (!differ(treeOf(*parent).get(), tree.get())) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+	private:
+		bool differ(git_tree* before, git_tree* after) const
+		{
+			std::vector<char*> paths;
+			paths.reserve(paths_.size());
+			for (const std::string& path: paths_) {
+				paths.push_back(const_cast<char*>(path.c_str()));
+			}
+			git_diff_options options;
+			LibgitError::check(git_diff_options_init(&options, GIT_DIFF_OPTIONS_VERSION));
+			options.flags = GIT_DIFF_DISABLE_PATHSPEC_MATCH; // no wildcards
+			options.pathspec = {.strings = paths.data(), .count = paths.size()};
+			git_diff* diff;
+			LibgitError::check(git_diff_tree_to_tree(&diff, &repo_, before, after, &options));
+			const std::unique_ptr<git_diff, Deleter<&git_diff_free>> diffGuard{diff};
+			return git_diff_num_deltas(diff) > 0;
+		}
+
+		git_repository& repo_;
+		std::vector<std::string> paths_;
+	};
+} // namespace
+
 std::unique_ptr<ReferenceExtractingFilter> fixesFilter(const Options& opts, git_repository& repo)
 {
 	if (opts.fixes_matchers.empty()) {
@@ -202,6 +309,9 @@ CompoundFilter filterForSources(const Options& opts, git_repository& repo)
 	CompoundFilter result;
 	if (!author.empty()) {
 		result.push_back(std::make_unique<AuthorFilter>(std::move(author)));
+	}
+	if (std::vector<std::string> paths{toRepositoryPaths(repo, opts.path)}; !paths.empty() && !std::ranges::contains(paths, ".")) {
+		result.push_back(std::make_unique<PathFilter>(repo, std::move(paths)));
 	}
 
 	return result;

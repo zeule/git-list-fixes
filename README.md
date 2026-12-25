@@ -61,6 +61,12 @@ Check what's missing from a specific release branch, sourced from `master`:
 git list-fixes release/2.4 --source master
 ```
 
+Only show fixes that change files in the given directories:
+
+```sh
+git list-fixes release/2.4 src/network include/network
+```
+
 Only show fixes for commits you authored, printed as cherry-pick commands
 ready to run:
 

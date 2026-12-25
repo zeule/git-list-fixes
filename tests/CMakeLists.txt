@@ -1,6 +1,6 @@
 find_program(BASH_EXECUTABLE bash REQUIRED)
 
-set(test_cases basic blacklist notes repository reverts tag-set)
+set(test_cases basic blacklist notes path repository reverts tag-set)
 
 # Every function test_<name>() in the files below becomes the CTest case <file>.<name>
 foreach(suite IN LISTS test_cases)
