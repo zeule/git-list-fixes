@@ -55,6 +55,8 @@ static branch_merge_info_oid load_commits(git_repository& repo, const std::strin
 	git_revwalk* walk;
 	LibgitError::check(git_revwalk_new(&walk, &repo));
 
+	// children always come before their parents
+	LibgitError::check(git_revwalk_sorting(walk, GIT_SORT_TOPOLOGICAL | GIT_SORT_TIME));
 	LibgitError::check(git_revwalk_push(walk, git_object_id(firstObject.get())));
 	LibgitError::check(git_revwalk_push(walk, &result.merge_base));
 	LibgitError::check(git_revwalk_hide(walk, &result.merge_base));
@@ -65,6 +67,7 @@ static branch_merge_info_oid load_commits(git_repository& repo, const std::strin
 	}
 
 	LibgitError::check(git_revwalk_reset(walk));
+	LibgitError::check(git_revwalk_sorting(walk, GIT_SORT_TOPOLOGICAL | GIT_SORT_TIME));
 	LibgitError::check(git_revwalk_push(walk, git_object_id(secondObject.get())));
 	LibgitError::check(git_revwalk_push(walk, &result.merge_base));
 	LibgitError::check(git_revwalk_hide(walk, &result.merge_base));
