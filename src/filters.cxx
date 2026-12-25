@@ -162,18 +162,14 @@ bool TagMatcher::operator()(const Commit& commit) const
 {
 	std::string_view message{commit.message()};
 
+	const std::cregex_iterator end;
 	for (const std::regex& matcher: matchers_) {
-		const char* msg = message.data();
-		for (std::cmatch match; std::regex_search(msg, match, matcher);) {
-			assert(match.length(1) > 0);
+		for (std::cregex_iterator iter{message.data(), message.data() + message.size(), matcher}; iter != end; ++iter) {
+			const std::cmatch& match = *iter;
 			auto targetTagsIt = targetTags_.find(match[1].str());
-			if (targetTagsIt == targetTags_.end()) {
-				continue;
-			}
-			if (std::ranges::contains(targetTagsIt->second, match[2].str())) {
+			if (targetTagsIt != targetTags_.end() && std::ranges::contains(targetTagsIt->second, match[2].str())) {
 				return true;
 			}
-			msg = match.suffix().first;
 		}
 	}
 	return false;
