@@ -55,11 +55,6 @@ int main(int argc, char** argv)
 	Options opts;
 	libgit2 libgit;
 	std::unique_ptr<git_repository, git_repo_deleter> repo;
-	try {
-		repo.reset(repository_open(opts.repo_path));
-		loadOptions(opts, *repo);
-	} catch (LibgitError&) {
-	}
 
 	CLI::App app;
 	CLI::Option_group* output_options = app.add_option_group("output", "Output controls");
@@ -71,15 +66,14 @@ int main(int argc, char** argv)
 	app.add_option("--source", opts.source, "Source revspec")->capture_default_str();
 	app.add_flag("--reverse", opts.reverse, "Sort fixes in reverse order");
 	app.add_flag("--stable,!--no-stable", opts.stable, "Show only commits with a stable-tag")->capture_default_str();
-	app.add_option(
-		   "--fixes-matchers", opts.fixes_matchers,
-		   "Regular expressions to extract fixup commits. The first capture group must capture commit-id")
-		->capture_default_str();
-	app.add_option(
-		   "--tag-matchers", opts.tagMatchers,
-		   "Regular expressions to find tags in commits. The first capture group must capture the tag, "
-		   "the second one its value")
-		->capture_default_str();
+	CLI::Option* fixesMatchers =
+		app.add_option("--fixes-matchers", opts.fixes_matchers, "Regular expressions to extract fixup commits. The first capture group must capture commit-id")
+			->capture_default_str();
+	CLI::Option* tagMatchers = app.add_option(
+									  "--tag-matchers", opts.tagMatchers,
+									  "Regular expressions to find tags in commits. The first capture group must capture the tag, "
+									  "the second one its value")
+	                               ->capture_default_str();
 	app.add_option("--tag-set-file", opts.tagSet, "Path to a file that defines tag set to use");
 	// app.add_option("--file,-f", opts.fixes_file, "Read commit-list from file")->check(CLI::ExistingFile);
 	CLI::Option* output_stats = output_options->add_flag("--stats,-s", opts.stats, "Print some statistics at the end");
@@ -142,8 +136,15 @@ int main(int argc, char** argv)
 
 	CLI11_PARSE(app, argc, argv);
 	try {
-		if (!repo) {
-			repo.reset(repository_open(opts.repo_path));
+		repo.reset(repository_open(opts.repo_path));
+		// the command line takes precedence over the configuration
+		Options configured{opts};
+		loadOptions(configured, *repo);
+		if (fixesMatchers->empty()) {
+			opts.fixes_matchers = std::move(configured.fixes_matchers);
+		}
+		if (tagMatchers->empty()) {
+			opts.tagMatchers = std::move(configured.tagMatchers);
 		}
 		std::vector<Commit> fixupCommits{fixes(opts, *repo, blacklist)};
 
