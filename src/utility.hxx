@@ -34,5 +34,9 @@ inline bool operator==(const git_oid& left, const git_oid& right)
 
 std::string& trimWhitespace(std::string& s);
 std::string_view trimWhitespace(std::string_view s);
+/**
+ * @brief Quotes a string so that the shell used by launch() passes it as a single argument
+ */
+std::string shellQuote(std::string_view s);
 std::string launch(const char* command);
 std::string oid_to_string(const git_oid& oid);

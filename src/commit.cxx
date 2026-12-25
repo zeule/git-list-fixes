@@ -83,9 +83,7 @@ std::string Commit::logFormat(std::string_view format) const
 #ifdef Git_FOUND
 	std::string command = "git log --color=always -1 ";
 	if (!format.empty()) {
-		command.reserve(command.size() + 11 + format.size());
-		command += " --format=";
-		command += format;
+		command += shellQuote("--format=" + std::string{format});
 		command += ' ';
 	}
 	std::size_t id_pos = command.size();
