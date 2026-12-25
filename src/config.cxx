@@ -5,7 +5,14 @@
 #include <git2/config.h>
 #include <git2/repository.h>
 
+#include <format>
+#include <stdexcept>
 #include <utility>
+
+namespace {
+	[[noreturn]] void throwMissingValue(const char* key)
+	{ throw std::runtime_error(std::format("Missing value for configuration key '{}'", key)); }
+}
 
 Config::Config(git_repository& repo)
 {
@@ -43,8 +50,15 @@ std::optional<std::string> Config::readString(const char* key) const
 		return res;
 	}
 
-	res = entry->value;
+	// "key" without "= value"
+	const bool hasValue = entry->value != nullptr;
+	if (hasValue) {
+		res = entry->value;
+	}
 	git_config_entry_free(entry);
+	if (!hasValue) {
+		throwMissingValue(key);
+	}
 	return res;
 }
 
@@ -60,8 +74,13 @@ std::optional<bool> Config::readBool(const char* key) const
 }
 
 namespace {
+	constexpr int missingValue = 1;
+
 	int readMultiStringCallback(const git_config_entry* entry, void* payload)
 	{
+		if (!entry->value) {
+			return missingValue; // exceptions must not pass through libgit2
+		}
 		static_cast<std::vector<std::string>*>(payload)->emplace_back(entry->value);
 		return 0;
 	}
@@ -70,6 +89,12 @@ namespace {
 std::vector<std::string> Config::readMultiString(const char* key) const
 {
 	std::vector<std::string> res;
-	git_config_get_multivar_foreach(config_, key, nullptr, &readMultiStringCallback, &res);
+	const int error = git_config_get_multivar_foreach(config_, key, nullptr, &readMultiStringCallback, &res);
+	if (error == missingValue) {
+		throwMissingValue(key);
+	}
+	if (error != GIT_ENOTFOUND) {
+		LibgitError::check(error);
+	}
 	return res;
 }

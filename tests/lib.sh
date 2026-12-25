@@ -76,6 +76,15 @@ expect_equal() {
 	[ "$1" = "$2" ] || fail "expected '$1', got '$2'"
 }
 
+# expect_error <text> [<tool option>...]: the tool must report an error that contains the text
+expect_error() {
+	local expected=$1 output code=0
+	shift
+	output=$("$tool" "$@" --script 2>&1 > /dev/null) || code=$?
+	[ "$code" = 2 ] || fail "expected exit code 2, got $code: $output"
+	[[ $output == *"$expected"* ]] || fail "expected error '$expected', got '$output'"
+}
+
 # expect_suggested <expected> [<tool option>...]: compares comma separated subjects of the suggested commits
 expect_suggested() {
 	local expected=$1 output actual

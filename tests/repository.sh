@@ -48,3 +48,12 @@ test_annotated_tags() {
 	git tag -a -m "target" target-tag release
 	expect_suggested "fix" target-tag --source source-tag
 }
+
+test_configuration_keys_without_value_are_reported() {
+	printf '[list-fixes]\n\tfixesMatcher\n' >> .git/config
+	expect_error "Missing value for configuration key 'list-fixes.fixesMatcher'"
+	git config --unset list-fixes.fixesMatcher
+	fixing "fix" "$base"
+	printf '[user]\n\temail\n' >> .git/config
+	expect_error "Missing value for configuration key 'user.email'" release --me
+}
