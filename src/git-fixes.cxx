@@ -128,6 +128,36 @@ std::vector<git_oid> removeReferencedCommits(
 }
 
 namespace {
+	struct TargetState {
+		std::set<git_oid> reverted; ///< commits whose changes were reverted in the target
+		std::set<git_oid> picked; ///< commits cherry-picked into the target and not reverted there later
+	};
+
+	/**
+	 * @param commits Commits of the target branch, newest first
+	 */
+	TargetState analyzeTarget(
+		git_repository& repo, const std::vector<git_oid>& commits, const ReferenceExtractingFilter& revertFilter,
+		const ReferenceExtractingFilter& cherryPickedFilter)
+	{
+		TargetState state;
+		auto isReverted = [&state](const git_oid& id) {
+			return state.reverted.contains(id);
+		};
+
+		for (const git_oid& id: commits) {
+			Commit c{repo, id};
+			const std::vector<git_oid> origins{cherryPickedFilter.extract(c)};
+			// a cherry-picked revert refers to the original commit rather than to its copy in the target
+			if (isReverted(id) || (!origins.empty() && std::ranges::all_of(origins, isReverted))) {
+				continue;
+			}
+			std::ranges::remove_copy_if(origins, std::inserter(state.picked, state.picked.end()), isReverted);
+			state.reverted.insert_range(revertFilter.extract(c));
+		}
+		return state;
+	}
+
 	/**
 	 * @brief Finds reverts in the source branch that cancel out with the commits they revert
 	 *
@@ -176,15 +206,6 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 	branch_merge_info_oid commits{load_commits(repo, opts.source, opts.revision)};
 
 	RevertFilter revertFilter{repo};
-	std::vector<git_oid> targetToRemove{blacklist};
-	collectReferences(targetToRemove, repo, commits.second, revertFilter);
-	std::vector<git_oid> targets{commits.second};
-	targets.erase(
-		std::remove_if(
-			targets.begin(), targets.end(),
-			[&targetToRemove](const git_oid& id) { return std::ranges::contains(targetToRemove, id); }),
-		targets.end());
-
 	// for the source branch we need only fixup commits, maybe filtered by other rules
 	// CompoundFilter sourceFilters{filterForSources(opts, repo)};
 
@@ -194,8 +215,10 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 	TagMatcher tagsMatcher{tagSet.empty() ? std::vector<std::string>{} : opts.tagMatchers, std::move(tagSet)};
 
 	const CherryPickedFilter cherryPickedFilter{repo};
+	const TargetState target{analyzeTarget(repo, commits.second, revertFilter, cherryPickedFilter)};
 
-	// some of the fixes might be already cherry-picked
+	// Some of the fixes might be already cherry-picked. Those that were reverted in the target afterwards are not
+	// suggested again.
 	std::vector<git_oid> cherryPickedToTarget;
 	collectReferences(cherryPickedToTarget, repo, commits.second, cherryPickedFilter);
 
@@ -206,9 +229,12 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 	std::vector<Commit> commitsToCherryPick;
 
 	auto existsInTarget = [&](const git_oid& id) {
-		// TODO the next two check are only for debugging, can/to be removed
-		if (std::ranges::contains(cherryPickedToTarget, id)) {
+		if (target.picked.contains(id)) {
 			return true;
+		}
+
+		if (target.reverted.contains(id)) {
+			return false;
 		}
 
 		if (std::ranges::contains(commits.second, id)) {
