@@ -1,6 +1,32 @@
+# Adds a commit that is recognised as a fix only with the configuration of its repository
+configure_custom_matcher() {
+	commit "custom" "Amends $base"
+	git config list-fixes.fixesMatcher 'Amends\s([a-f0-9]+)'
+	git checkout -q release
+}
+
 # log_output <tool option>...: the output without escape sequences and empty lines
 log_output() {
 	"$tool" --no-grouping "$@" | sed $'s/\033\\[[0-9;]*m//g' | grep .
+}
+
+test_configuration_is_used() {
+	configure_custom_matcher
+	expect_suggested "custom"
+}
+
+test_command_line_overrides_configuration() {
+	fixing "other" "$base"
+	configure_custom_matcher
+	expect_suggested "custom"
+	expect_suggested "other" --fixes-matchers 'Fixes:\s([a-f0-9]+)'
+}
+
+test_repo_option_within_another_repository() {
+	new_repo "it's another repo"
+	configure_custom_matcher
+	cd "$work/repo"
+	expect_equal "custom" "$(log_output --repo "$work/it's another repo" --format %s)"
 }
 
 test_format_is_not_interpreted_by_shell() {
