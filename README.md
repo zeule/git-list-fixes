@@ -78,7 +78,7 @@ The main setting is the list of regular expressions used to extract fixup refere
 [list-fixes]
     fixesMatcher = Fixes:\\s([A-Fa-f0-9]+)\\s\\(".+"\\)
     fixesMatcher = [Aa]mend\\s([A-Fa-f0-9]+)
-    tagMatcher = MyTag:\\s(\\S+)
+    tagMatcher = (MyTag):\\s(\\S+)
 ```
 
 
