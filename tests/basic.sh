@@ -34,3 +34,21 @@ test_fix_merged_into_target_is_skipped() {
 	expect_equal 2 "$(git merge-base --all master release | grep -c .)"
 	expect_suggested "new fix" release
 }
+
+test_fix_for_commit_on_unrelated_branch_is_skipped() {
+	git checkout -q -b topic
+	commit "topic"; local topic=$id
+	git checkout -q master
+	fixing "fix" "$topic"
+	expect_suggested "" release
+}
+
+test_fix_for_original_of_commit_picked_before_branching_is_listed() {
+	git checkout -q -b topic
+	commit "topic"; local topic=$id
+	git checkout -q master
+	picking "$topic"
+	git branch -f release
+	fixing "fix" "$topic"
+	expect_suggested "fix" release
+}

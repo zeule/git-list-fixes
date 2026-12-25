@@ -22,6 +22,7 @@
 template <typename T>
 struct branch_merge_info: std::pair<std::vector<T>, std::vector<T>> {
 	T merge_base;
+	T second_tip;
 };
 
 using branch_merge_info_oid = branch_merge_info<git_oid>;
@@ -48,6 +49,7 @@ static branch_merge_info_oid load_commits(git_repository& repo, const std::strin
 	std::unique_ptr<git_object, git_object_deleter> secondObject{gitRevparseSingle(repo, second.c_str())};
 
 	branch_merge_info_oid result;
+	result.second_tip = *git_object_id(secondObject.get());
 	int r =
 		git_merge_base(&result.merge_base, &repo, git_object_id(firstObject.get()), git_object_id(secondObject.get()));
 	if (r) {
@@ -159,6 +161,64 @@ namespace {
 	}
 
 	/**
+	 * @brief Answers whether a commit, or its cherry-picked copy, is in the history of the target branch
+	 *
+	 * The history is loaded only as far as needed to find the requested commits.
+	 */
+	class TargetHistory {
+	public:
+		TargetHistory(git_repository& repo, const git_oid& tip, const ReferenceExtractingFilter& cherryPickedFilter)
+			: repo_{repo}
+			, cherryPickedFilter_{cherryPickedFilter}
+		{
+			git_revwalk* walk;
+			LibgitError::check(git_revwalk_new(&walk, &repo));
+			walk_.reset(walk);
+			LibgitError::check(git_revwalk_push(walk, &tip));
+		}
+
+		bool contains(const git_oid& id)
+		{
+			if (commits_.contains(id)) {
+				return true;
+			}
+			while (walk_) {
+				git_oid next;
+				const int error = git_revwalk_next(&next, walk_.get());
+				if (error == GIT_ITEROVER) {
+					walk_.reset();
+					loadPicked();
+					break;
+				}
+				LibgitError::check(error);
+				commits_.insert(next);
+				if (next == id) {
+					return true;
+				}
+			}
+			return picked_.contains(id);
+		}
+
+	private:
+		void loadPicked()
+		{
+			for (const git_oid& id: commits_) {
+				picked_.insert_range(cherryPickedFilter_.extract(Commit{repo_, id}));
+			}
+		}
+
+		struct RevwalkDeleter {
+			void operator()(git_revwalk* walk) { git_revwalk_free(walk); }
+		};
+
+		git_repository& repo_;
+		const ReferenceExtractingFilter& cherryPickedFilter_;
+		std::unique_ptr<git_revwalk, RevwalkDeleter> walk_; ///< null when the whole history is loaded
+		std::set<git_oid> commits_;
+		std::set<git_oid> picked_;
+	};
+
+	/**
 	 * @brief Finds reverts in the source branch that cancel out with the commits they revert
 	 *
 	 * @param commits Commits of the source branch, newest first
@@ -217,6 +277,8 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 	const CherryPickedFilter cherryPickedFilter{repo};
 	const TargetState target{analyzeTarget(repo, commits.second, revertFilter, cherryPickedFilter)};
 
+	TargetHistory targetHistory{repo, commits.second_tip, cherryPickedFilter};
+
 	// Some of the fixes might be already cherry-picked. Those that were reverted in the target afterwards are not
 	// suggested again.
 	std::vector<git_oid> cherryPickedToTarget;
@@ -237,10 +299,6 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 			return false;
 		}
 
-		if (std::ranges::contains(commits.second, id)) {
-			return true;
-		}
-
 		if (std::ranges::any_of(commitsToCherryPick, [&id](const Commit& c) { return c.id() == id; })) {
 			return true;
 		}
@@ -249,7 +307,7 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 			return false;
 		}
 
-		return true;
+		return targetHistory.contains(id);
 	};
 
 	CompoundFilter otherFilters{filterForSources(opts, repo)};
