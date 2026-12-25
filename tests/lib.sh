@@ -45,6 +45,14 @@ fixing() {
 	commit "$1" "Fixes: ${2:0:12} (\"subject\")"
 }
 
+# as <author name> <command>...: runs the command with commits authored by <name>@example.com
+as() {
+	local GIT_AUTHOR_NAME=$1 GIT_AUTHOR_EMAIL=$1@example.com
+	export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL
+	shift
+	"$@"
+}
+
 # reverting <commit>
 reverting() {
 	tick

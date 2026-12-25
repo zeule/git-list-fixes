@@ -348,6 +348,7 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 	skipped.insert_range(ignored);
 	const std::set<git_oid> cancelled{findCancelledCommits(repo, commits.first, skipped, revertFilter)};
 
+	std::set<git_oid> suggested; ///< without taking output filters into account
 	std::vector<Commit> commitsToCherryPick;
 
 	auto existsInTarget = [&](const git_oid& id) {
@@ -359,7 +360,7 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 			return false;
 		}
 
-		if (std::ranges::any_of(commitsToCherryPick, [&id](const Commit& c) { return c.id() == id; })) {
+		if (suggested.contains(id)) {
 			return true;
 		}
 
@@ -370,25 +371,23 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 		return targetHistory.contains(id);
 	};
 
-	CompoundFilter otherFilters{filterForSources(opts, repo)};
+	CompoundFilter outputFilter{filterForSources(opts, repo)};
 
 	for (const git_oid& id: std::ranges::reverse_view{commits.first}) {
 		if (skipped.contains(id) || cancelled.contains(id)) {
 			continue;
 		}
 		Commit c{repo, id};
-		if (!otherFilters(c)) {
-			continue;
-		}
 		// std::clog << "Analyzing " << c.logFormat() << std::endl;
-		if (tagsMatcher(c)) {
-			commitsToCherryPick.push_back(std::move(c));
-			continue;
-		}
 		std::vector<Reference> references{toReferencesArray(fixesFilter.extract(c), Reference::Kind::Fixes)};
 		std::ranges::copy(toReferencesArray(revertFilter.extract(c), Reference::Kind::Revert), std::back_inserter(references));
 
-		if (std::ranges::any_of(references, [&](const Reference& ref) { return existsInTarget(ref.id); })) {
+		if (!tagsMatcher(c) && std::ranges::none_of(references, [&](const Reference& ref) { return existsInTarget(ref.id); })) {
+			continue;
+		}
+		suggested.insert(id);
+
+		if (outputFilter(c)) {
 			commitsToCherryPick.push_back(std::move(c));
 		}
 	}
