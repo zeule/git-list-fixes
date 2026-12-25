@@ -13,7 +13,7 @@ struct Options {
 	std::string revision{"HEAD"};
 	std::string source{"master"};
 	std::string author;
-	std::string ignore_file;
+	std::filesystem::path ignore_file;
 	std::filesystem::path bl_file;
 	std::vector<std::string> blacklist;
 	bool me{false};
@@ -32,7 +32,8 @@ struct Options {
 
 void loadOptions(Options& options, git_repository& repo);
 
-std::vector<Commit> fixes(
-	const Options& opts,
-	git_repository& repo,
-	const std::vector<git_oid>& blacklist);
+/**
+ * @param blacklist Commits that must not be suggested
+ * @param ignored Commits that must not be suggested, because their changes are already in the target
+ */
+std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::vector<git_oid>& blacklist, const std::vector<git_oid>& ignored);
