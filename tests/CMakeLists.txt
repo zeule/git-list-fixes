@@ -1,6 +1,6 @@
 find_program(BASH_EXECUTABLE bash REQUIRED)
 
-set(test_cases basic)
+set(test_cases basic reverts)
 
 # Every function test_<name>() in the files below becomes the CTest case <file>.<name>
 foreach(suite IN LISTS test_cases)
