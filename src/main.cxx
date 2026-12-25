@@ -7,6 +7,7 @@
 #include <git2/global.h>
 #include <git2/repository.h>
 
+#include <algorithm>
 #include <iostream>
 #include <map>
 
@@ -54,7 +55,7 @@ int main(int argc, char** argv)
 		"--merge-back,!--no-merge-back", opts.mergeBack,
 		"Also search for picked fixes in the history shared by both branches. Disable to save time if the target is "
 		"never merged back into the source");
-	app.add_flag("--reverse", opts.reverse, "Sort fixes in reverse order");
+	CLI::Option* reverse = app.add_flag("--reverse", opts.reverse, "List the newest fixes first");
 	CLI::Option* fixesMatchers =
 		app.add_option("--fixes-matchers", opts.fixes_matchers, "Regular expressions to extract fixup commits. The first capture group must capture commit-id")
 			->capture_default_str();
@@ -90,6 +91,8 @@ int main(int argc, char** argv)
 	optCommitter->excludes(optMe);
 
 	output_script->excludes(output_grouping);
+	// commits have to be picked starting from the oldest one
+	output_script->excludes(reverse);
 #ifdef Git_FOUND
 	output_script->excludes(output_format);
 #endif
@@ -125,6 +128,10 @@ int main(int argc, char** argv)
 		}
 
 		std::vector<Commit> fixupCommits{fixes(opts, *repo, blacklist, ignored)};
+
+		if (opts.reverse) {
+			std::ranges::reverse(fixupCommits);
+		}
 
 		auto printGroup = [&opts](const std::vector<Commit>& commits) {
 			for (const Commit& c: commits) {

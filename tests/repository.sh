@@ -5,11 +5,6 @@ configure_custom_matcher() {
 	git checkout -q release
 }
 
-# log_output <tool option>...: the output without escape sequences and empty lines
-log_output() {
-	"$tool" --no-grouping "$@" | sed $'s/\033\\[[0-9;]*m//g' | grep .
-}
-
 test_configuration_is_used() {
 	configure_custom_matcher
 	expect_suggested "custom"

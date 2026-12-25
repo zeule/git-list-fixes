@@ -66,6 +66,11 @@ merging() {
 	id=$(git rev-parse HEAD)
 }
 
+# log_output <tool option>...: the output without escape sequences and empty lines
+log_output() {
+	"$tool" --no-grouping "$@" | sed $'s/\033\\[[0-9;]*m//g' | grep .
+}
+
 fail() {
 	echo "FAILED at ${BASH_SOURCE[2]##*/}:${BASH_LINENO[1]}: $1" >&2
 	exit 1
