@@ -79,7 +79,7 @@ int main(int argc, char** argv)
 		->check(CLI::ExistingFile);
 
 	// app.add_option("--data-base,-d", opts.db, "Select specific data-base (set file with fixes.<db>.file)");
-	app.add_option("-b,--blacklist", opts.bl_file, "Read blacklist from file")->check(CLI::ExistingFile);
+	app.add_option("-b,--blacklist", opts.bl_file, "Read blacklist from file: a commit id on each line, comments start with '#'")->check(CLI::ExistingFile);
 	app.add_flag("--no-blacklist", opts.no_blacklist, "Also show blacklisted commits");
 	app.add_option("--Blacklist,-B", opts.blacklist, "Add commit to blacklist. Can be used several times")->allow_extra_args(false);
 
@@ -110,6 +110,9 @@ int main(int argc, char** argv)
 			opts.mergeBack = configured.mergeBack;
 		}
 		std::vector<git_oid> blacklist;
+		if (!opts.bl_file.empty()) {
+			blacklist = loadCommitList(opts.bl_file, *repo);
+		}
 		for (const std::string& id: opts.blacklist) {
 			blacklist.push_back(findCommit(*repo, id));
 		}

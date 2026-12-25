@@ -6,7 +6,9 @@
 #include <git2/oid.h>
 
 #include <format>
+#include <fstream>
 #include <stdexcept>
+#include <string>
 
 git_oid findCommit(git_repository& repo, std::string_view id)
 {
@@ -27,5 +29,29 @@ git_oid findCommit(git_repository& repo, std::string_view id)
 	LibgitError::check(error);
 	const git_oid result = *git_commit_id(commit);
 	git_commit_free(commit);
+	return result;
+}
+
+std::vector<git_oid> loadCommitList(const std::filesystem::path& filePath, git_repository& repo)
+{
+	std::ifstream file{filePath};
+	if (!file) {
+		throw std::runtime_error(std::format("Could not read '{}'", filePath.string()));
+	}
+
+	std::vector<git_oid> result;
+	std::size_t lineNumber{};
+	for (std::string line; std::getline(file, line);) {
+		++lineNumber;
+		const std::string_view id{trimWhitespace(std::string_view{line}.substr(0, line.find('#')))};
+		if (id.empty()) {
+			continue;
+		}
+		try {
+			result.push_back(findCommit(repo, id));
+		} catch (const std::runtime_error& ex) {
+			throw std::runtime_error(std::format("{}:{}: {}", filePath.string(), lineNumber, ex.what()));
+		}
+	}
 	return result;
 }
