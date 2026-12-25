@@ -19,3 +19,10 @@ test_unknown_tags_are_skipped() {
 	commit "unknown and known" $'Unknown: a\nMyTag: a'
 	expect_suggested "unknown and known" "${tag_options[@]}"
 }
+
+test_author_filter_applies_to_tags() {
+	write_tag_set '[MyTag]' 'Include=a'
+	commit "tagged" "MyTag: a"
+	expect_suggested "tagged" "${tag_options[@]}" --author tester@example.com
+	expect_suggested "" "${tag_options[@]}" --author nobody@example.com
+}
