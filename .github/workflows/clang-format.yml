@@ -21,10 +21,8 @@ jobs:
       # .clang-format, not the whole (currently-unformatted) codebase.
       - name: Check formatting of changed lines
         run: |
-          DIFF=$(git clang-format --diff "${{ github.event.pull_request.base.sha }}")
-          if [ "$DIFF" != "no modified files to format" ] && [ -n "$DIFF" ]; then
-            echo "$DIFF"
-            echo "::error::Changed lines are not formatted per .clang-format. Run 'git clang-format' locally (against ${{ github.event.pull_request.base.sha }}) and commit the result."
+          # exits with 1 if there is something to reformat, and prints the diff
+          if ! git clang-format --diff "${{ github.event.pull_request.base.sha }}"; then
+            echo "::error::Changed lines are not formatted per .clang-format, or the check itself failed (see above). Run 'git clang-format' locally (against ${{ github.event.pull_request.base.sha }}) and commit the result."
             exit 1
           fi
-          echo "Formatting OK."
