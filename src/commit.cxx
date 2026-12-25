@@ -4,6 +4,7 @@
 #include "utility.hxx"
 
 #include <git2/commit.h>
+#include <git2/repository.h>
 
 #include <cassert>
 #include <format>
@@ -81,7 +82,10 @@ const git_oid& Commit::id() const
 std::string Commit::logFormat(std::string_view format) const
 {
 #ifdef Git_FOUND
-	std::string command = "git log --color=always -1 ";
+	git_repository* repo = git_commit_owner(commit_);
+	const char* workDir = git_repository_workdir(repo); // null for bare repositories
+	std::string command = "git -C " + shellQuote(workDir ? workDir : git_repository_path(repo));
+	command += " log --color=always -1 ";
 	if (!format.empty()) {
 		command += shellQuote("--format=" + std::string{format});
 		command += ' ';
