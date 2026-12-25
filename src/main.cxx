@@ -64,6 +64,10 @@ int main(int argc, char** argv)
 
 	app.add_option("--repo,-r", opts.repo_path, "Path to git repo")->capture_default_str()->check(CLI::ExistingPath);
 	app.add_option("--source", opts.source, "Source revspec")->capture_default_str();
+	CLI::Option* mergeBack = app.add_flag(
+		"--merge-back,!--no-merge-back", opts.mergeBack,
+		"Also search for picked fixes in the history shared by both branches. Disable to save time if the target is "
+		"never merged back into the source");
 	app.add_flag("--reverse", opts.reverse, "Sort fixes in reverse order");
 	app.add_flag("--stable,!--no-stable", opts.stable, "Show only commits with a stable-tag")->capture_default_str();
 	CLI::Option* fixesMatchers =
@@ -145,6 +149,9 @@ int main(int argc, char** argv)
 		}
 		if (tagMatchers->empty()) {
 			opts.tagMatchers = std::move(configured.tagMatchers);
+		}
+		if (mergeBack->empty()) {
+			opts.mergeBack = configured.mergeBack;
 		}
 		std::vector<Commit> fixupCommits{fixes(opts, *repo, blacklist)};
 

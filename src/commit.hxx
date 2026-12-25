@@ -24,6 +24,7 @@ public:
 	}
 
 	const git_oid& id() const;
+	std::vector<git_oid> parents() const;
 
 	const std::string& message() const { return message_; }
 

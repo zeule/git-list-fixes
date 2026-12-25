@@ -28,6 +28,7 @@ struct Options {
 	bool write_bl{false};
 	bool no_blacklist{false};
 	bool output_script{false};
+	bool mergeBack{true}; ///< the target might have been merged back into the source
 	std::string log_format;
 	std::vector<std::string> path;
 	std::vector<std::string> bl_path;

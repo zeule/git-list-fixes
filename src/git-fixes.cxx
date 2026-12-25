@@ -15,6 +15,7 @@
 #include <cassert>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <set>
 
@@ -50,7 +51,47 @@ git_object* gitRevparseCommit(git_repository& repo, const char* spec)
 	return result;
 }
 
-static branch_merge_info_oid load_commits(git_repository& repo, const std::string& first, const std::string& second)
+/**
+ * @brief Finds a commit such that neither it nor its ancestors can be cherry-picked copies of the given commits
+ *
+ * A copy is never an ancestor of its original. Thus it is enough to find a common ancestor of the oldest commits.
+ *
+ * @param commits Commits of the source branch that are missing in the target
+ * @return Nothing if there is no such commit
+ */
+static std::optional<git_oid> findCopiesBoundary(git_repository& repo, const std::vector<git_oid>& commits)
+{
+	const std::set<git_oid> missing{commits.begin(), commits.end()};
+	std::set<git_oid> forkPoints;
+	for (const git_oid& id: commits) {
+		const Commit c{repo, id};
+		const std::vector<git_oid> parents{c.parents()};
+		if (std::ranges::any_of(parents, [&missing](const git_oid& parent) { return missing.contains(parent); })) {
+			continue;
+		}
+		if (parents.empty()) {
+			return std::nullopt;
+		}
+		forkPoints.insert(parents.begin(), parents.end());
+	}
+	if (forkPoints.empty()) {
+		return std::nullopt;
+	}
+
+	const std::vector<git_oid> ids{forkPoints.begin(), forkPoints.end()};
+	if (ids.size() == 1) {
+		return ids.front();
+	}
+	git_oid result;
+	const int error = git_merge_base_octopus(&result, &repo, ids.size(), ids.data());
+	if (error == GIT_ENOTFOUND) {
+		return std::nullopt;
+	}
+	LibgitError::check(error);
+	return result;
+}
+
+static branch_merge_info_oid load_commits(git_repository& repo, const std::string& first, const std::string& second, bool mergeBack)
 {
 	std::unique_ptr<git_object, git_object_deleter> firstObject{gitRevparseCommit(repo, first.c_str())};
 	std::unique_ptr<git_object, git_object_deleter> secondObject{gitRevparseCommit(repo, second.c_str())};
@@ -77,11 +118,20 @@ static branch_merge_info_oid load_commits(git_repository& repo, const std::strin
 		result.first.push_back(oid);
 	}
 
+	if (result.first.empty()) {
+		// nothing to suggest, no need to load the target
+		git_revwalk_free(walk);
+		return result;
+	}
+
 	LibgitError::check(git_revwalk_reset(walk));
 	LibgitError::check(git_revwalk_sorting(walk, GIT_SORT_TOPOLOGICAL | GIT_SORT_TIME));
 	LibgitError::check(git_revwalk_push(walk, git_object_id(secondObject.get())));
-	LibgitError::check(git_revwalk_push(walk, &result.merge_base));
-	LibgitError::check(git_revwalk_hide(walk, &result.merge_base));
+	// When the target was merged back into the source, copies of the source commits might be older than the merge base
+	const std::optional<git_oid> boundary{mergeBack ? findCopiesBoundary(repo, result.first) : result.merge_base};
+	if (boundary) {
+		LibgitError::check(git_revwalk_hide(walk, &*boundary));
+	}
 	while (!git_revwalk_next(&oid, walk)) {
 		result.second.push_back(oid);
 	}
@@ -266,11 +316,13 @@ void loadOptions(Options& options, git_repository& repo)
 	if (std::vector<std::string> tags = config.readMultiString("list-fixes.tagMatcher"); !tags.empty()) {
 		options.tagMatchers = std::move(tags);
 	}
+
+	options.mergeBack = config.readBool("list-fixes.mergeBack").value_or(options.mergeBack);
 }
 
 std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::vector<git_oid>& blacklist)
 {
-	branch_merge_info_oid commits{load_commits(repo, opts.source, opts.revision)};
+	branch_merge_info_oid commits{load_commits(repo, opts.source, opts.revision, opts.mergeBack)};
 
 	RevertFilter revertFilter{repo};
 	// for the source branch we need only fixup commits, maybe filtered by other rules
