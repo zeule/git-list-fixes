@@ -132,3 +132,11 @@ test_reverse_order() {
 	expect_equal $'fix 1\nfix 2' "$(log_output release --format %s)"
 	expect_equal $'fix 2\nfix 1' "$(log_output release --format %s --reverse)"
 }
+
+test_author_filter_does_not_affect_other_fixes() {
+	as alice fixing "fix" "$base"; local fix=$id
+	as bob fixing "fix of fix" "$fix"
+	expect_suggested "fix,fix of fix" release
+	expect_suggested "fix" release --author alice@example.com
+	expect_suggested "fix of fix" release --author bob@example.com
+}
