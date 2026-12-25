@@ -59,6 +59,13 @@ picking() {
 	id=$(git rev-parse HEAD)
 }
 
+# merging <commit>
+merging() {
+	tick
+	git merge -q --no-edit "$1" > /dev/null
+	id=$(git rev-parse HEAD)
+}
+
 fail() {
 	echo "FAILED at ${BASH_SOURCE[2]##*/}:${BASH_LINENO[1]}: $1" >&2
 	exit 1

@@ -21,3 +21,16 @@ test_fix_for_commit_missing_in_target_is_skipped() {
 	picking "$feature"
 	expect_suggested "fix"
 }
+
+test_fix_merged_into_target_is_skipped() {
+	fixing "merged fix" "$base"; local fix=$id
+	git checkout -q release
+	commit "release only"; local release_only=$id
+	# merge in both directions, so that there are two merge bases
+	merging "$fix"
+	git checkout -q master
+	merging "$release_only"
+	fixing "new fix" "$base"
+	expect_equal 2 "$(git merge-base --all master release | grep -c .)"
+	expect_suggested "new fix" release
+}
