@@ -45,11 +45,13 @@ Commit::Commit(git_repository& repo, const git_oid& id)
 	if (noteText.empty()) {
 		message_ = std::string{git_commit_message(commit_)};
 	} else {
-		std::string_view::size_type lastClear = noteText.rfind(clearMessageCommand);
-		if (lastClear == std::string_view::npos) {
+		// the note was trimmed, but the command might be on its last line
+		const std::string noteLines{std::string{noteText} + '\n'};
+		const std::string::size_type lastClear = noteLines.rfind(clearMessageCommand);
+		if (lastClear == std::string::npos) {
 			message_ = std::string{git_commit_message(commit_)} + std::string{noteText};
 		} else {
-			message_ = std::string{noteText.substr(lastClear + clearMessageCommand.size())};
+			message_ = noteLines.substr(lastClear + clearMessageCommand.size());
 		}
 	}
 }
