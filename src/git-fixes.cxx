@@ -259,12 +259,12 @@ std::vector<Commit> fixes(const Options& opts, git_repository& repo, const std::
 			continue;
 		}
 		Commit c{repo, id};
+		if (!otherFilters(c)) {
+			continue;
+		}
 		// std::clog << "Analyzing " << c.logFormat() << std::endl;
 		if (tagsMatcher(c)) {
 			commitsToCherryPick.push_back(std::move(c));
-			continue;
-		}
-		if (!otherFilters(c)) {
 			continue;
 		}
 		std::vector<Reference> references{toReferencesArray(fixesFilter.extract(c), Reference::Kind::Fixes)};
