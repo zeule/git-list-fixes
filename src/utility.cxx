@@ -98,6 +98,27 @@ namespace {
 	};
 } // namespace
 
+std::string shellQuote(std::string_view s)
+{
+#ifdef _WIN32
+	constexpr char quote = '"';
+	constexpr std::string_view escapedQuote{"\\\""};
+#else
+	constexpr char quote = '\'';
+	constexpr std::string_view escapedQuote{"'\\''"};
+#endif
+	std::string result{quote};
+	for (char c: s) {
+		if (c == quote) {
+			result += escapedQuote;
+		} else {
+			result += c;
+		}
+	}
+	result += quote;
+	return result;
+}
+
 std::string launch(const char* command)
 {
 	std::unique_ptr<FILE, PClose> pipe(::popen(command, "r"));
