@@ -11,7 +11,9 @@
 
 namespace {
 	[[noreturn]] void throwMissingValue(const char* key)
-	{ throw std::runtime_error(std::format("Missing value for configuration key '{}'", key)); }
+	{
+		throw std::runtime_error(std::format("Missing value for configuration key '{}'", key));
+	}
 }
 
 Config::Config(git_repository& repo)
